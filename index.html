@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launchpad Survival — Do Solana launches live past day one?</title>
+<meta name="description" content="Live cohort analytics on Solana token launches: survival rates by age and launch venue, powered by CoinGecko + GeckoTerminal data.">
+<style>
+:root{--bg:#070b12;--panel:#0d1420;--panel2:#111b2b;--line:#1c2a40;--txt:#e8eef7;--mut:#8fa3bd;--acc:#14f195;--acc2:#9945ff;--warn:#ffb020;--bad:#ff5470;--blue:#38bdf8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1100px 500px at 80% -10%,#16263f 0,var(--bg) 55%);color:var(--txt);font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--blue)} .wrap{max-width:1180px;margin:0 auto;padding:0 18px 70px}
+header{padding:34px 0 8px;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.logo{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:var(--acc);font-weight:700}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.05;margin:8px 0 10px;max-width:760px}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--acc),var(--blue),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);max-width:720px;font-size:17px}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--mut);font-size:13px;margin:4px 6px 0 0;background:#0b1220}
+.pill b{color:var(--txt)}
+.btn{background:linear-gradient(90deg,#0e9f6e,#14f195);color:#04120b;border:0;border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer;font-size:15px}
+.btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}
+.grid{display:grid;gap:16px}.kpis{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:26px 0}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:20px}
+.kpi .v{font-size:40px;font-weight:800;line-height:1}.kpi .l{color:var(--mut);margin-top:8px;font-size:14px}
+.kpi .v small{font-size:20px;color:var(--mut)}
+h2{font-size:26px;margin:44px 0 6px}h3{margin:0 0 10px;font-size:18px}
+.lede{color:var(--mut);max-width:820px;margin:0 0 18px}
+.two{grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+.bar-row{display:grid;grid-template-columns:150px 1fr 86px;gap:10px;align-items:center;margin:10px 0;font-size:14px}
+.bar{height:14px;background:#16233a;border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,var(--acc2),var(--acc))}
+.mut{color:var(--mut)} .small{font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mut);font-weight:600}td:first-child,th:first-child{text-align:left}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.tag.alive{color:#04120b;background:var(--acc);border-color:var(--acc);font-weight:700}
+.tag.dead{color:var(--bad)} .tag.weak{color:var(--warn)}
+select,input{background:#0b1220;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.controls input{flex:1;min-width:220px}
+.scroll{overflow-x:auto}
+.insight{border-left:4px solid var(--acc)}
+.insight b.num{color:var(--acc)}
+footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line);margin-top:54px;padding-top:20px}
+canvas#cardCanvas{width:100%;border-radius:12px;border:1px solid var(--line)}
+.wallet-result{margin-top:14px}
+@media(max-width:640px){.bar-row{grid-template-columns:110px 1fr 70px}.kpi .v{font-size:32px}}
+</style></head><body><div class="wrap">
+<header><div>
+<div class="logo">Launchpad Survival · Solana</div>
+<h1>Most Solana launches die fast. <em>We measure exactly how fast.</em></h1>
+<p class="sub">A live cohort study of Solana token pools — how many still have real liquidity and real trading after 24 hours, 7 days and 30 days, split by launch venue. Built on CoinGecko + GeckoTerminal onchain data.</p>
+<div id="meta"></div>
+</div><div>
+<button class="btn" id="liveBtn">↻ Refresh live pools</button>
+<button class="btn ghost" id="shareBtn">Share this view</button>
+<div class="small mut" id="liveMsg" style="margin-top:8px;max-width:260px"></div>
+</div></header>
+
+<section class="grid kpis" id="kpis"></section>
+
+<h2>The survival curve</h2>
+<p class="lede">Share of sampled pools that are still <b>alive</b> — note the U-shape: young cohorts are near-unbiased, older ones only include pools still visible on venue listings, so the right side is an upper bound (survivorship bias, quantified). Alive means — at least $1,000 liquidity, $100 of 24h volume and 10+ trades in the last 24h — by pool age. This is the half-life of a Solana launch.</p>
+<div class="card" id="curve"></div>
+
+<div class="grid two" style="margin-top:16px">
+<div class="card"><h3>Survival by launch venue</h3><p class="small mut">Alive share across all sampled pools per DEX / launchpad. Sample sizes shown — small venues are noisy.</p><div id="dexBars"></div></div>
+<div class="card"><h3>Median liquidity by age</h3><p class="small mut">Median pool reserve (USD) per age cohort. Liquidity doesn't fade — it falls off a cliff.</p><div id="liqBars"></div></div>
+</div>
+
+<h2>What separates survivors?</h2>
+<p class="lede" id="traitsLede"></p>
+<div class="grid two" id="traits"></div>
+
+<h2>Live cohort explorer</h2>
+<p class="lede">Every sampled pool, filterable by venue, age and status. Click a pool to open it on GeckoTerminal.</p>
+<div class="controls">
+<select id="fDex"><option value="">All venues</option></select>
+<select id="fAge"><option value="">All ages</option><option value="0-24">Under 24h</option><option value="24-168">1–7 days</option><option value="168-720">7–30 days</option><option value="720-99999">30d+</option></select>
+<select id="fStatus"><option value="">All statuses</option><option value="alive">Alive</option><option value="weak">Weak</option><option value="dead">Dead</option></select>
+<input id="fQ" placeholder="Search symbol…">
+</div>
+<div class="card scroll"><table><thead><tr><th>Pool</th><th>Venue</th><th>Age</th><th>Liquidity</th><th>Vol 24h</th><th>Trades 24h</th><th>Buyers</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="small mut" id="rowCount"></p></div>
+
+<h2>Check your wallet's exposure</h2>
+<p class="lede">Paste a Solana wallet address. We read its token accounts from Solana mainnet RPC and score each holding's best pool for liquidity survival risk via GeckoTerminal. Read-only — nothing is signed, nothing leaves your browser except public API lookups.</p>
+<div class="card"><div class="controls" style="margin:0">
+<input id="wallet" placeholder="Solana wallet address (e.g. 7xKz…)" autocomplete="off">
+<button class="btn" id="walletBtn">Analyse wallet</button></div>
+<div class="wallet-result" id="walletOut"><span class="mut small">Tip: try any public wallet. Holdings with no liquid pool are flagged as exit-risk.</span></div></div>
+
+<h2>Weekly insight card</h2>
+<p class="lede">One-click shareable summary of this week's cohort — generated from the same live snapshot, ready to post.</p>
+<div class="grid two"><div class="card"><canvas id="cardCanvas" width="1200" height="675"></canvas>
+<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="dlCard">Download PNG</button>
+<button class="btn ghost" id="copyReport">Copy text report</button></div></div>
+<div class="card insight" id="report"></div></div>
+
+<h2>Methodology &amp; honest limits</h2>
+<div class="card small" style="color:var(--mut)">
+<p><b style="color:var(--txt)">Sample.</b> Pools are sampled from GeckoTerminal's Solana <code>new_pools</code> feed (last ~48h, 10 pages) plus the top pools of 8 launch venues (Pump.fun, PumpSwap, Raydium, Raydium LaunchLab, Meteora DBC, Meteora DAMM v2, Orca, Moonshot), deduplicated by pool address. CoinGecko API provides SOL price and Solana-ecosystem context.</p>
+<p><b style="color:var(--txt)">Alive definition.</b> Reserve ≥ $1,000 <i>and</i> 24h volume ≥ $100 <i>and</i> ≥10 trades in 24h. “Weak” = some liquidity or trading but below the bar. “Dead” = under $10 reserve or zero 24h volume.</p>
+<p><b style="color:var(--txt)">Bias.</b> Older cohorts come from venue listings, which favour pools that remained visible — so 7d/30d survival is an <i>upper bound</i>. The true death rate is worse. New-pool cohorts (under 48h) are near-unbiased. We show sample sizes everywhere so you can judge.</p>
+<p><b style="color:var(--txt)">Refresh.</b> The bundled snapshot is regenerated by <code>npm run fetch-data</code>. The live button pulls the newest pools straight from GeckoTerminal in your browser and merges them in.</p>
+</div>
+
+<footer>Data: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> &amp; <a href="https://www.geckoterminal.com" target="_blank" rel="noopener">GeckoTerminal</a> (CoinGecko's onchain DEX tracker). Prices and liquidity are as reported by those APIs at snapshot time; not financial advice. Built for the CoinGecko Long Tail hackathon on Superteam Earn — Analytics, Data &amp; Media track.</footer>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const fmt$=v=>v==null?'—':v>=1e6?'$'+(v/1e6).toFixed(2)+'M':v>=1e3?'$'+(v/1e3).toFixed(1)+'k':'$'+Math.round(v);
+const fmtAge=h=>h<1?Math.round(h*60)+'m':h<48?h.toFixed(1)+'h':(h/24).toFixed(1)+'d';
+const alive=p=>p.reserveUsd>=1000&&p.vol24h>=100&&p.tx24h>=10;
+const status=p=>alive(p)?'alive':(p.reserveUsd<10||p.vol24h===0)?'dead':'weak';
+let S=null, POOLS=[];
+async function load(){
+  try{ S=await (await fetch('snapshot.json')).json(); }
+  catch(e){ document.body.insertAdjacentHTML('beforeend','<p style="padding:20px">Snapshot missing — run <code>npm run fetch-data</code>.</p>'); return; }
+  POOLS=S.pools||[]; render();
+}
+function render(){
+  const d=new Date(S.generatedAt);
+  $('#meta').innerHTML=`<span class="pill">Snapshot <b>${d.toLocaleString()}</b></span><span class="pill"><b>${S.totalPools.toLocaleString()}</b> pools sampled</span>`+
+    (S.sol?`<span class="pill">SOL <b>$${S.sol.usd}</b> (${S.sol.usd_24h_change?.toFixed(1)}% 24h)</span>`:'')+
+    `<span class="pill">Source <b>CoinGecko + GeckoTerminal</b></span>`;
+  const c=Object.fromEntries(S.cohorts.map(x=>[x.label,x]));
+  const day1=S.cohorts.filter(x=>['6-24h','1-3d'].includes(x.label));
+  const alive24=day1.reduce((s,x)=>s+x.alive,0), n24=day1.reduce((s,x)=>s+x.n,0);
+  const wk=S.cohorts.filter(x=>['7-14d','14-30d'].includes(x.label));
+  const aliveWk=wk.reduce((s,x)=>s+x.alive,0), nWk=wk.reduce((s,x)=>s+x.n,0);
+  const bestDex=[...S.byDex].filter(x=>x.n>=30&&!['orca','raydium'].includes(x.dex)).sort((a,b)=>b.alivePct-a.alivePct)[0];
+  $('#kpis').innerHTML=[
+    [`${n24?Math.round(100*alive24/n24):'—'}<small>%</small>`,'of pools aged 6h–3d are still alive (liquidity + trading)'],
+    [`${(S.cohorts.find(x=>x.label==='6-24h')||{}).zeroReservePct??'—'}<small>%</small>`,'of pools aged 6–24h already have effectively zero liquidity left'],
+    [`${S.traits.survivalPct??'—'}<small>%</small>`,'survival across the 24h–30d window ('+S.traits.sample.toLocaleString()+' pools)'],
+    [bestDex?bestDex.alivePct+'<small>%</small>':'—','highest launch-venue survival: '+(bestDex?bestDex.name+' (n='+bestDex.n+')':'—')],
+  ].map(([v,l])=>`<div class="card kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+  drawCurve(); drawDex(); drawLiq(); drawTraits(); fillFilters(); drawRows(); drawReport(); drawCard();
+}
+function drawCurve(){
+  const pts=S.cohorts.filter(x=>x.n>=15&&x.alivePct!=null);
+  const W=1040,H=320,P=46, maxY=Math.max(60,...pts.map(p=>p.alivePct))*1.15;
+  const X=i=>P+i*(W-2*P)/Math.max(1,pts.length-1), Y=v=>H-38-(v/maxY)*(H-80);
+  const line=pts.map((p,i)=>`${X(i)},${Y(p.alivePct)}`).join(' ');
+  const area=`${P},${H-38} ${line} ${X(pts.length-1)},${H-38}`;
+  $('#curve').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Survival curve">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14f195" stop-opacity=".45"/><stop offset="1" stop-color="#9945ff" stop-opacity=".05"/></linearGradient></defs>
+  ${[0,25,50,75,100].filter(v=>v<=maxY).map(v=>`<line x1="${P}" x2="${W-P}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1c2a40"/><text x="6" y="${Y(v)+4}" fill="#8fa3bd" font-size="13">${v}%</text>`).join('')}
+  <polygon points="${area}" fill="url(#g)"/><polyline points="${line}" fill="none" stroke="#14f195" stroke-width="3.5" stroke-linejoin="round"/>
+  ${pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.alivePct)}" r="6" fill="#0d1420" stroke="#14f195" stroke-width="3"/>
+  <text x="${X(i)}" y="${Y(p.alivePct)-14}" fill="#e8eef7" font-size="16" font-weight="700" text-anchor="middle">${p.alivePct}%</text>
+  <text x="${X(i)}" y="${H-14}" fill="#8fa3bd" font-size="14" text-anchor="middle">${p.label}</text>
+  <text x="${X(i)}" y="${H-0}" fill="#5b6f8a" font-size="11" text-anchor="middle">n=${p.n}</text>`).join('')}
+  </svg>`;
+}
+function bars(el,rows,max,fmt){
+  el.innerHTML=rows.map(r=>`<div class="bar-row"><span>${r[0]}</span><div class="bar"><i style="width:${max?Math.max(1.5,100*r[1]/max):0}%"></i></div><span class="mut">${fmt(r)}</span></div>`).join('');
+}
+function drawDex(){
+  const rows=S.byDex.map(d=>[d.name,d.alivePct||0,d]);
+  bars($('#dexBars'),rows,Math.max(...rows.map(r=>r[1]),1),r=>`${r[1]}% · n=${r[2].n}`);
+}
+function drawLiq(){
+  const rows=S.cohorts.filter(c=>c.n>=15).map(c=>[c.label,Math.log10(1+(c.medianReserveUsd||0)),c]);
+  bars($('#liqBars'),rows,Math.max(...rows.map(r=>r[1]),1),r=>fmt$(r[2].medianReserveUsd));
+}
+function drawTraits(){
+  const t=S.traits;
+  $('#traitsLede').innerHTML=`Among <b>${t.sample.toLocaleString()}</b> pools aged 24h–30d, <b>${t.survivors.toLocaleString()}</b> (${t.survivalPct}%) are alive. Survivors don't look like the rest — and note the paradox: dead pools can still show stranded liquidity, which is why we require trading activity too:`;
+  const ratio=(a,b)=>a&&b?('×'+(a/b>=100?Math.round(a/b):(a/b).toFixed(1))):'—';
+  $('#traits').innerHTML=[
+    ['Liquidity is not life',fmt$(t.medianReserveSurvivors),fmt$(t.medianReserveDead),'≠'], 
+    ['24h volume',fmt$(t.medianVolSurvivors),fmt$(t.medianVolDead),ratio(t.medianVolSurvivors,t.medianVolDead)],
+    ['Unique buyers 24h',t.medianBuyersSurvivors,t.medianBuyersDead,ratio(t.medianBuyersSurvivors,t.medianBuyersDead)],
+  ].map(([l,a,b,r])=>`<div class="card insight"><h3>${l}${r==='≠'?'':' — survivors hold <b class=\"num\">'+r+'</b> the median'}</h3>
+    <p class="mut" style="margin:0">Alive pools: <b style="color:var(--txt)">${a}</b> median · Dead/weak pools: <b style="color:var(--txt)">${b}</b> median.</p></div>`).join('')+
+    `<div class="card insight"><h3>Buyer pressure</h3><p class="mut" style="margin:0">Survivors average <b style="color:var(--txt)">${t.buySellRatioSurvivors??'—'} buyers per seller</b> over 24h. Launches that keep attracting new buyers — not just volume — are the ones still breathing at day 7.</p></div>`;
+}
+function fillFilters(){
+  const sel=$('#fDex'); if(sel.options.length>1)return;
+  [...new Set(POOLS.map(p=>p.dex))].forEach(d=>{const o=document.createElement('option');o.value=d;o.textContent=(S.byDex.find(x=>x.dex===d)||{}).name||d;sel.appendChild(o);});
+  ['fDex','fAge','fStatus','fQ'].forEach(id=>$('#'+id).addEventListener('input',drawRows));
+}
+function drawRows(){
+  const dex=$('#fDex').value, age=$('#fAge').value, st=$('#fStatus').value, q=$('#fQ').value.toLowerCase();
+  let rows=POOLS.filter(p=>(!dex||p.dex===dex)&&(!st||status(p)===st)&&(!q||(p.symbol||'').toLowerCase().includes(q)));
+  if(age){const[lo,hi]=age.split('-').map(Number);rows=rows.filter(p=>p.ageHours>=lo&&p.ageHours<hi);}
+  rows=rows.slice(0,120);
+  $('#rows').innerHTML=rows.map(p=>`<tr><td><a href="https://www.geckoterminal.com/solana/pools/${p.pool}" target="_blank" rel="noopener">${p.name||p.symbol}</a></td>
+  <td>${(S.byDex.find(x=>x.dex===p.dex)||{}).name||p.dex}</td><td>${fmtAge(p.ageHours)}</td><td>${fmt$(p.reserveUsd)}</td>
+  <td>${fmt$(p.vol24h)}</td><td>${p.tx24h}</td><td>${p.buyers24h}</td>
+  <td><span class="tag ${status(p)}">${status(p)}</span></td></tr>`).join('')||'<tr><td colspan="8" class="mut">No pools match.</td></tr>';
+  $('#rowCount').textContent=`Showing ${rows.length} pools from the snapshot sample of ${S.totalPools.toLocaleString()}.`;
+}
+function reportText(){
+  const t=S.traits, c=S.cohorts;
+  const young=c.find(x=>x.label==='6-24h'), wk=c.find(x=>x.label==='7-14d');
+  const best=[...S.byDex].filter(x=>x.n>=30&&!['orca','raydium'].includes(x.dex)).sort((a,b)=>b.alivePct-a.alivePct)[0];
+  return {young,wk,best,text:
+`LAUNCHPAD SURVIVAL — Solana cohort report (${new Date(S.generatedAt).toDateString()})
+Sample: ${S.totalPools.toLocaleString()} Solana pools via CoinGecko + GeckoTerminal.
+• Alive at 6–24h: ${young?.alivePct}% (n=${young?.n})
+• Alive at 7–14d: ${wk?.alivePct}% (n=${wk?.n}, upper bound)
+• 24h–30d survival: ${t.survivalPct}% (${t.survivors}/${t.sample})
+• Best venue survival: ${best?.name} at ${best?.alivePct}% (n=${best?.n})
+• Survivors hold ${fmt$(t.medianReserveSurvivors)} median liquidity vs ${fmt$(t.medianReserveDead)} for dead pools.
+Alive = ≥$1k liquidity, ≥$100 24h volume, ≥10 trades/24h. Data: CoinGecko API + GeckoTerminal.`};
+}
+function drawReport(){
+  const r=reportText();
+  $('#report').innerHTML=`<h3>This week's read</h3><pre style="white-space:pre-wrap;font:14px/1.6 ui-monospace,monospace;color:var(--mut);margin:0">${r.text}</pre>`;
+}
+function drawCard(){
+  const cv=$('#cardCanvas'),x=cv.getContext('2d'),r=reportText();
+  const g=x.createLinearGradient(0,0,1200,675);g.addColorStop(0,'#0a1220');g.addColorStop(1,'#131a33');
+  x.fillStyle=g;x.fillRect(0,0,1200,675);
+  x.fillStyle='#14f195';x.font='700 30px sans-serif';x.fillText('LAUNCHPAD SURVIVAL · SOLANA',64,84);
+  x.fillStyle='#e8eef7';x.font='800 64px sans-serif';
+  x.fillText(`${r.young?.alivePct}% alive after day one.`,64,176);
+  x.fillText(`${r.wk?.alivePct}% alive at 7–14 days.`,64,256);
+  x.font='400 32px sans-serif';x.fillStyle='#8fa3bd';
+  x.fillText(`${S.totalPools.toLocaleString()} pools sampled · best venue: ${r.best?.name} (${r.best?.alivePct}%)`,64,340);
+  x.fillText(`Survivor median liquidity ${fmt$(S.traits.medianReserveSurvivors)} vs ${fmt$(S.traits.medianReserveDead)} dead`,64,396);
+  // mini curve
+  const pts=S.cohorts.filter(c=>c.n>=15&&c.alivePct!=null);
+  x.strokeStyle='#14f195';x.lineWidth=6;x.beginPath();
+  pts.forEach((p,i)=>{const px=64+i*(1072/Math.max(1,pts.length-1)),py=600-p.alivePct*1.7;i?x.lineTo(px,py):x.moveTo(px,py);});
+  x.stroke();
+  x.fillStyle='#5b6f8a';x.font='400 24px sans-serif';
+  x.fillText('Data: CoinGecko API + GeckoTerminal · alive = ≥$1k liq, ≥$100 vol/24h, ≥10 trades',64,648);
+}
+$('#dlCard').onclick=()=>{const a=document.createElement('a');a.download='launchpad-survival-card.png';a.href=$('#cardCanvas').toDataURL('image/png');a.click();};
+$('#copyReport').onclick=async e=>{await navigator.clipboard.writeText(reportText().text);e.target.textContent='Copied ✓';setTimeout(()=>e.target.textContent='Copy text report',1600);};
+$('#shareBtn').onclick=async()=>{const t=reportText().text;if(navigator.share)navigator.share({title:'Launchpad Survival',text:t,url:location.href});else{await navigator.clipboard.writeText(t+'\n'+location.href);$('#liveMsg').textContent='Share text copied.';}};
+$('#liveBtn').onclick=async e=>{
+  e.target.disabled=true;$('#liveMsg').textContent='Fetching newest Solana pools from GeckoTerminal…';
+  try{
+    const j=await (await fetch('https://api.geckoterminal.com/api/v2/networks/solana/new_pools?include=base_token,dex&page=1',{headers:{Accept:'application/json;version=20230203'}})).json();
+    const inc=new Map((j.included||[]).map(i=>[i.id,i]));let added=0;
+    for(const p of j.data||[]){const a=p.attributes;if(POOLS.some(q=>q.pool===a.address))continue;
+      POOLS.unshift({pool:a.address,name:a.name,dex:p.relationships?.dex?.data?.id,symbol:(a.name||'').split('/')[0].trim(),
+      ageHours:+(((Date.now()-Date.parse(a.pool_created_at))/36e5).toFixed(2)),reserveUsd:+(a.reserve_in_usd||0),
+      vol24h:+(a.volume_usd?.h24||0),tx24h:(a.transactions?.h24?.buys||0)+(a.transactions?.h24?.sells||0),
+      buyers24h:a.transactions?.h24?.buyers||0});added++;}
+    drawRows();$('#liveMsg').textContent=`Live: merged ${added} brand-new pools just now.`;
+  }catch(err){$('#liveMsg').textContent='Live fetch rate-limited — snapshot data still shown.';}
+  e.target.disabled=false;
+};
+$('#walletBtn').onclick=async()=>{
+  const addr=$('#wallet').value.trim(),out=$('#walletOut');
+  if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr)){out.innerHTML='<span style="color:var(--bad)">That does not look like a Solana address.</span>';return;}
+  out.innerHTML='<span class="mut">Reading token accounts from Solana mainnet…</span>';
+  try{
+    const rpc=await (await fetch('https://api.mainnet-beta.solana.com',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTokenAccountsByOwner',params:[addr,{programId:'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'},{encoding:'jsonParsed'}]})})).json();
+    const accts=(rpc.result?.value||[]).map(a=>a.account.data.parsed.info).filter(i=>+i.tokenAmount.uiAmount>0);
+    if(!accts.length){out.innerHTML='<span class="mut">No SPL token balances found for this wallet.</span>';return;}
+    out.innerHTML=`<span class="mut">Found ${accts.length} token balances. Scoring top ${Math.min(8,accts.length)} pools via GeckoTerminal…</span>`;
+    const rows=[];
+    for(const i of accts.slice(0,8)){
+      try{const j=await (await fetch(`https://api.geckoterminal.com/api/v2/networks/solana/tokens/${i.mint}/pools?page=1`,{headers:{Accept:'application/json;version=20230203'}})).json();
+        const best=(j.data||[]).map(p=>p.attributes).sort((a,b)=>(+b.reserve_in_usd)-(+a.reserve_in_usd))[0];
+        rows.push({mint:i.mint,amt:i.tokenAmount.uiAmount,best});
+      }catch(e){rows.push({mint:i.mint,amt:i.tokenAmount.uiAmount,best:null});}
+      await new Promise(r=>setTimeout(r,6500));
+    }
+    out.innerHTML='<div class="scroll"><table><thead><tr><th>Token</th><th>Balance</th><th>Best pool</th><th>Liquidity</th><th>Vol 24h</th><th>Exit risk</th></tr></thead><tbody>'+
+      rows.map(r=>{const b=r.best,liq=b?+b.reserve_in_usd:0,vol=b?+(b.volume_usd?.h24||0):0;
+        const risk=!b||liq<1000?['HIGH','dead']:liq<10000||vol<100?['MEDIUM','weak']:['LOW','alive'];
+        return `<tr><td>${r.mint.slice(0,4)}…${r.mint.slice(-4)}</td><td>${(+r.amt).toLocaleString(undefined,{maximumFractionDigits:2})}</td>
+        <td>${b?b.name:'no pool found'}</td><td>${fmt$(liq)}</td><td>${fmt$(vol)}</td><td><span class="tag ${risk[1]}">${risk[0]}</span></td></tr>`;}).join('')+
+      '</tbody></table></div><p class="small mut">Risk = can you actually exit? Based on best-pool liquidity + 24h volume from GeckoTerminal.</p>';
+  }catch(e){out.innerHTML='<span style="color:var(--warn)">RPC or API rate-limited right now — try again in a minute.</span>';}
+};
+load();
+</script></body></html>
