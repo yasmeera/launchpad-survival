@@ -1,0 +1,1 @@
+{"description":"Do Solana token launches live past day one? Cohort survival analytics powered by CoinGecko + GeckoTerminal data.","engines":{"node":">=18"},"license":"MIT","name":"launchpad-survival","scripts":{"dev":"node server.mjs","fetch-data":"node scripts/fetch-data.mjs","start":"node server.mjs"},"type":"module","version":"1.0.0"}

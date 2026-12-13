@@ -1,0 +1,71 @@
+# Launchpad Survival — do Solana launches live past day one?
+
+A live cohort study of Solana token launches: what share still have **real liquidity and real trading** after 24 hours, 7 days and 30 days, split by launch venue. Built for the **CoinGecko Long Tail hackathon** (Superteam Earn, Analytics / Data & Media track) — the "launchpad survival study" suggested in the track brief.
+
+![Hero](docs/screenshot-1-hero.png)
+![Survival curve](docs/screenshot-2-curve.png)
+![Cohort explorer](docs/screenshot-2-explorer.png)
+![Insight card](docs/screenshot-3-insight-card.png)
+
+## Findings from the bundled snapshot (13 Dec 2026, 775 pools)
+
+- **Only 26.4%** of pools aged 0–6h already meet the alive bar (≥$1k liquidity, ≥$100 24h volume, ≥10 trades/24h); at 6–24h it is 40.5%, and **43.1% of 6–24h pools already have effectively zero liquidity left**.
+- Venue matters enormously: **PumpSwap graduates 71.9% alive** (n=89), Pump.fun 46.7% (n=180), Raydium LaunchLab 43.8% (n=80), Meteora DBC 20.7% (n=87), Meteora DAMM v2 14.7% (n=95), **Moonshot just 8.8%** (n=80). Established DEXes (Orca 87.8%, Raydium 87.5%) are shown for contrast.
+- In the 24h–30d window, 57.1% of visible pools are alive — but survivors are unmistakable: median 24h volume **$17,385 vs $19** for dead pools, median unique buyers **141 vs 1**.
+- **Liquidity is not life:** dead pools can still display stranded reserves (median $4,970) with no trading — which is why "alive" requires activity, not just TVL.
+- The survival curve is U-shaped because older cohorts only include pools still visible on venue listings. We label that side an **upper bound** and print sample sizes everywhere — survivorship bias, quantified instead of hidden.
+
+## Run it (one command, zero dependencies)
+
+```bash
+npm run dev        # → http://localhost:4173
+```
+
+Requires Node ≥ 18. No `npm install` needed — there are no dependencies. The bundled snapshot (`public/snapshot.json`) makes the app work fully offline; the **Refresh live pools** button additionally pulls the newest Solana pools from GeckoTerminal in the browser.
+
+Regenerate the snapshot from live APIs (paced for public rate limits, ~6 minutes keyless):
+
+```bash
+npm run fetch-data
+```
+
+Optional keys (see `.env.example`): set `COINGECKO_DEMO_API_KEY` (free, 10k calls/month) or `COINGECKO_PRO_API_KEY` and the pipeline automatically routes onchain calls through CoinGecko API `/onchain` endpoints at higher limits. Keys are read from the environment only and are never committed.
+
+## How CoinGecko API is used
+
+CoinGecko data is the core of the product, in two layers:
+
+1. **GeckoTerminal API** (CoinGecko's onchain DEX product, `api.geckoterminal.com/api/v2`) — Solana `new_pools` feed (10 pages, last ~48h) plus top pools for 8 venues (Pump.fun, PumpSwap, Raydium, Raydium LaunchLab, Meteora DBC, Meteora DAMM v2, Orca, Moonshot): pool creation time, reserve USD, FDV, 24h/6h/1h volume, buys/sells/unique buyers, price change. The in-app live refresh and wallet pool scoring also call GeckoTerminal directly.
+2. **CoinGecko API** (`api.coingecko.com/api/v3`) — SOL price/market context and Solana-ecosystem market data. With a Demo/Pro key, onchain calls switch to CoinGecko API `/onchain/*` endpoints (same underlying data, keyed limits).
+
+The pipeline (`scripts/fetch-data.mjs`) paces calls, backs off on HTTP 429, deduplicates by pool address, computes cohorts/venue stats/survivor traits, and writes the snapshot the app renders. Attribution to CoinGecko and GeckoTerminal is shown in the UI footer, the insight card, and this README.
+
+## How Solana is used
+
+- The entire cohort is **Solana onchain pool data**: launch venue, pool age, reserves and trading activity per pool.
+- **Wallet exposure checker:** paste any Solana address; the app reads its SPL token accounts from Solana mainnet RPC (`getTokenAccountsByOwner`, read-only, no signing) and scores each holding's best GeckoTerminal pool for exit-liquidity risk (HIGH/MEDIUM/LOW).
+- Every pool row links to its GeckoTerminal Solana pool page for onchain verification.
+
+## Methodology & honest limitations
+
+- **Alive** = reserve ≥ $1,000 **and** 24h volume ≥ $100 **and** ≥10 trades in 24h. **Weak** = below the bar but some liquidity/trading. **Dead** = <$10 reserve or zero 24h volume.
+- Young cohorts (<48h) come from the new-pools feed and are near-unbiased. Older cohorts come from venue top-pool listings, which favour pools that remained visible — so 7d/30d survival is an **upper bound**; the true death rate is worse. Sample sizes (n) are displayed for every statistic.
+- One pool per token-venue pair; a token graduating from Pump.fun to PumpSwap appears in both venues at different ages, which is itself part of the story.
+- Snapshot figures are point-in-time API reports, not financial advice.
+
+## Project structure
+
+```
+public/index.html     Dashboard (charts, explorer, wallet checker, insight card)
+public/snapshot.json  Bundled data snapshot (regenerated by the pipeline)
+scripts/fetch-data.mjs  CoinGecko/GeckoTerminal pipeline → data/snapshot.json
+server.mjs            Zero-dependency static server
+docs/                 Screenshots, demo video + script, submission draft
+```
+
+## Demo
+
+- Video: `docs/demo.mp4` (screen recording) · Script with narration: `docs/demo-script.md`
+- Submission text: `docs/submission.md`
+
+Data: [CoinGecko API](https://www.coingecko.com/en/api) & [GeckoTerminal](https://www.geckoterminal.com). MIT licence.
