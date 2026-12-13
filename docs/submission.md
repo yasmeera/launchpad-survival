@@ -12,9 +12,9 @@ CoinGecko data is the core: GeckoTerminal (CoinGecko's onchain product) supplies
 **Track fit:** Analytics, Data & Media — it turns CoinGecko onchain data into an insight people read and share (survival curve + weekly card), exactly the "launchpad survival study" suggested in the track brief. Solana integration is native: Solana pool cohorts plus mainnet wallet exposure scoring.
 
 **Links:**
-- Live app: <HOSTING_URL>
+- Live app: https://yasmeera.github.io/launchpad-survival/
 - GitHub repo: https://github.com/yasmeera/launchpad-survival
-- Demo video (≤3 min): <VIDEO_URL>
+- Demo video (≤3 min): docs/demo.mp4 in repo (upload to YouTube/Loom/X before submitting)
 - Builder X: @Loxoury1
 
 **How to run:** `npm run dev` (zero dependencies, Node ≥18), then open http://localhost:4173. Refresh data with `npm run fetch-data`.
